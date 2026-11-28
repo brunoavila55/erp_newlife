@@ -248,6 +248,7 @@ type navItem struct {
 type navGroup struct {
 	Key   string    `json:"key"`
 	Nome  string    `json:"nome"`
+	Icone string    `json:"icone"`
 	Itens []navItem `json:"itens"`
 }
 
@@ -259,7 +260,7 @@ func (s *Server) contexto(w http.ResponseWriter, r *http.Request) {
 	groups := []navGroup{}
 	enabled := map[string]ModuleConfig{}
 	for _, cat := range modulos.Categorias {
-		g := navGroup{Key: cat.Key, Nome: cat.Nome, Itens: []navItem{}}
+		g := navGroup{Key: cat.Key, Nome: cat.Nome, Icone: cat.Icone, Itens: []navItem{}}
 		for _, d := range modulos.Definicoes {
 			if d.Categoria != cat.Key {
 				continue

@@ -1,5 +1,5 @@
 import {
-  Activity, Backpack, BarChart3, BookOpen, Boxes, Building2, Calendar, Camera, CheckSquare, Circle, FileText, HardHat, Inbox,
+  Activity, Backpack, Briefcase, Settings, BarChart3, BookOpen, Boxes, Building2, Calendar, Camera, CheckSquare, Circle, FileText, HardHat, Inbox,
   LayoutDashboard, Link, List, MapPin, Network, NotebookText, Package, Percent, Phone, Plug, Route, ScanLine, Search, ShieldCheck,
   SlidersHorizontal, Truck, Users, Warehouse, Cpu, Tv, type LucideIcon,
 } from 'lucide-react'
@@ -37,6 +37,8 @@ const ICONS: Record<string, LucideIcon> = {
   'map-pin': MapPin,
   plug: Plug,
   tv: Tv,
+  briefcase: Briefcase,
+  settings: Settings,
 }
 
 export function Icon({ name, size = 17 }: { name: string; size?: number }) {

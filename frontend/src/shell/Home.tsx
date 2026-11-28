@@ -69,7 +69,7 @@ export default function Home() {
 
   return (
     <>
-      <div className="page-header">
+      <div className="page-header home-hero">
         <div>
           <h1>{greet}, {user.name.split(' ')[0]}</h1>
           <p className="muted">{user.sector_name}{user.city_name ? ` · ${user.city_name}` : ''} · {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -176,7 +176,7 @@ export default function Home() {
       )}
       {groups.map((g) => (
         <section key={g.key} className="home-group">
-          <h3>{g.nome}</h3>
+          <h3><Icon name={g.icone} size={14} /> {g.nome}</h3>
           <div className="tile-grid">
             {g.itens.map((it) => (
               <Link key={it.rota} to={it.rota} className="tile"><Icon name={it.icone} size={20} /><span>{it.nome}</span></Link>

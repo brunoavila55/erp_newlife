@@ -3,6 +3,7 @@ import { errMsg } from '../api'
 import { Alert, Field } from '../components/ui'
 import { useSession } from '../session'
 import { PublicTools } from './Publico'
+import logo from '../assets/brand/logo-branca.png'
 
 export default function Login() {
   const { login } = useSession()
@@ -13,7 +14,16 @@ export default function Login() {
   const [busy, setBusy] = useState(false)
 
   return (
-    <div className="login">
+    <div className="login login-split">
+      <section className="login-hero">
+        <img src={logo} alt="New Life" className="login-logo" />
+        <div className="login-hero-text">
+          <h1>Você merece viver o novo.</h1>
+          <p>Orçamentos, estoque, rede e equipe da New Life Fibra num lugar só.</p>
+        </div>
+        <span className="login-foot">New Life ERP</span>
+      </section>
+      <section className="login-side">
       <form
         className="card login-card"
         onSubmit={async (e) => {
@@ -31,8 +41,8 @@ export default function Login() {
         }}
       >
         <div className="login-brand">
-          <strong>New Life Fibra</strong>
-          <span>ERP</span>
+          <strong>Entrar</strong>
+          <span>Use o seu login e a senha do ERP.</span>
         </div>
         <Alert>{error}</Alert>
         <Field label="Login" hint="Exemplo: maria.souza">
@@ -67,6 +77,7 @@ export default function Login() {
         <p className="muted small center">Esqueceu a senha? Peça ao administrador do seu setor para redefinir.</p>
       </form>
       <PublicTools />
+      </section>
     </div>
   )
 }

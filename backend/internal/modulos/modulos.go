@@ -47,20 +47,23 @@ const (
 	EscopoCompartilhado = "COMPARTILHADO"
 )
 
+// Categoria é uma seção do menu lateral. Na interface ela vira um submenu
+// que abre e fecha; o ícone aparece no menu recolhido.
 type Categoria struct {
-	Key  string `json:"key"`
-	Nome string `json:"nome"`
+	Key   string `json:"key"`
+	Nome  string `json:"nome"`
+	Icone string `json:"icone"`
 }
 
 var Categorias = []Categoria{
-	{"painel", "Painel"},
-	{"comercial", "Comercial"},
-	{"estoque", "Estoque"},
-	{"tecnico", "Técnico"},
-	{"ftth", "FTTH"},
-	{"workspace", "Workspace"},
-	{"wiki", "Wiki"},
-	{"configuracoes", "Configurações"},
+	{"painel", "Painel", "layout-dashboard"},
+	{"comercial", "Comercial", "briefcase"},
+	{"estoque", "Estoque", "warehouse"},
+	{"tecnico", "Operação", "activity"},
+	{"ftth", "FTTH", "network"},
+	{"workspace", "Equipe", "users"},
+	{"wiki", "Conhecimento", "book-open"},
+	{"configuracoes", "Configurações", "settings"},
 }
 
 // Item é uma entrada do menu dentro de um módulo.
@@ -70,6 +73,9 @@ type Item struct {
 	Icone   string   `json:"icone"`
 	Papel   string   `json:"papel"`
 	Funcoes []string `json:"funcoes,omitempty"`
+	// Grupo junta itens do mesmo módulo num submenu dentro da categoria
+	// (ex.: "Cadastros"). Vazio: o item fica direto na categoria.
+	Grupo string `json:"grupo,omitempty"`
 }
 
 type Definicao struct {
@@ -127,11 +133,11 @@ var Definicoes = []Definicao{
 			{Rota: "/comercial/orcamentos", Nome: "Orçamentos", Icone: "file-text", Papel: PapelUsuario, Funcoes: []string{FuncVendedor, FuncGerenteCom}},
 			{Rota: "/comercial/dashboard", Nome: "Dashboard comercial", Icone: "bar-chart", Papel: PapelUsuario, Funcoes: []string{FuncVendedor, FuncGerenteCom}},
 			{Rota: "/comercial/vendedores", Nome: "Vendedores e descontos", Icone: "users", Papel: PapelUsuario, Funcoes: []string{FuncGerenteCom}},
-			{Rota: "/comercial/catalogo", Nome: "Tipos de venda e produtos", Icone: "boxes", Papel: PapelAdmin},
-			{Rota: "/comercial/linhas", Nome: "Linhas telefônicas", Icone: "phone", Papel: PapelAdmin},
-			{Rota: "/comercial/encargos", Nome: "Impostos e encargos", Icone: "percent", Papel: PapelAdmin},
-			{Rota: "/comercial/campos", Nome: "Campos do cliente", Icone: "list", Papel: PapelAdmin},
-			{Rota: "/comercial/configuracoes", Nome: "Configurações comerciais", Icone: "sliders", Papel: PapelAdmin},
+			{Rota: "/comercial/catalogo", Nome: "Tipos de venda e produtos", Icone: "boxes", Papel: PapelAdmin, Grupo: "Cadastros"},
+			{Rota: "/comercial/linhas", Nome: "Linhas telefônicas", Icone: "phone", Papel: PapelAdmin, Grupo: "Cadastros"},
+			{Rota: "/comercial/encargos", Nome: "Impostos e encargos", Icone: "percent", Papel: PapelAdmin, Grupo: "Cadastros"},
+			{Rota: "/comercial/campos", Nome: "Campos do cliente", Icone: "list", Papel: PapelAdmin, Grupo: "Cadastros"},
+			{Rota: "/comercial/configuracoes", Nome: "Configurações comerciais", Icone: "sliders", Papel: PapelAdmin, Grupo: "Cadastros"},
 		}},
 
 	{Key: Estoque, Nome: "Estoque", Descricao: "Roteadores recolhidos, chips MVNO, remessas entre cidades e materiais.", Categoria: "estoque", Papel: PapelUsuario,
@@ -141,12 +147,12 @@ var Definicoes = []Definicao{
 			{Rota: "/estoque/comigo", Nome: "Comigo", Icone: "backpack", Papel: PapelUsuario, Funcoes: []string{FuncTecnico}},
 			{Rota: "/estoque", Nome: "Visão geral", Icone: "warehouse", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
 			{Rota: "/estoque/lotes", Nome: "Lotes para conferir", Icone: "inbox", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
-			{Rota: "/estoque/tecnicos", Nome: "Estoque por técnico", Icone: "users", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
-			{Rota: "/estoque/equipe", Nome: "Técnicos da cidade", Icone: "hard-hat", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
-			{Rota: "/estoque/chips", Nome: "Chips MVNO", Icone: "sim", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
-			{Rota: "/estoque/remessas", Nome: "Remessas entre cidades", Icone: "truck", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
-			{Rota: "/estoque/materiais", Nome: "Materiais", Icone: "package", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
-			{Rota: "/estoque/revisao", Nome: "Revisão de etiquetas", Icone: "scan", Papel: PapelAdmin},
+			{Rota: "/estoque/tecnicos", Nome: "Estoque por técnico", Icone: "users", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Técnicos"},
+			{Rota: "/estoque/equipe", Nome: "Técnicos da cidade", Icone: "hard-hat", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Técnicos"},
+			{Rota: "/estoque/chips", Nome: "Chips MVNO", Icone: "sim", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Itens e remessas"},
+			{Rota: "/estoque/remessas", Nome: "Remessas entre cidades", Icone: "truck", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Itens e remessas"},
+			{Rota: "/estoque/materiais", Nome: "Materiais", Icone: "package", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Itens e remessas"},
+			{Rota: "/estoque/revisao", Nome: "Revisão de etiquetas", Icone: "scan", Papel: PapelAdmin, Grupo: "Itens e remessas"},
 			{Rota: "/estoque/rastrear", Nome: "Rastrear item", Icone: "search", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
 		}},
 
@@ -180,7 +186,7 @@ var Definicoes = []Definicao{
 	{Key: Notificacoes, Nome: "Notificações", Descricao: "Chegadas e saídas da frota nos POPs (só admin).", Categoria: "tecnico", Papel: PapelAdmin, Escopos: compartilhado, Pronto: true},
 
 	{Key: TiraDuvidas, Nome: "Tira-dúvidas", Descricao: "Procedimentos que o tira-dúvidas da tela de acesso usa para responder (IA).", Categoria: "configuracoes", Papel: PapelAdmin, Escopos: setor, Pronto: true,
-		Itens: []Item{{Rota: "/procedimentos", Nome: "Tira-dúvidas: procedimentos", Icone: "book-open", Papel: PapelAdmin}}},
+		Itens: []Item{{Rota: "/procedimentos", Nome: "Tira-dúvidas", Icone: "book-open", Papel: PapelAdmin}}},
 	{Key: Pessoas, Nome: "Pessoas", Descricao: "Contas de acesso, setor, cidade e funções.", Categoria: "configuracoes", Papel: PapelAdmin, Escopos: setor, Pronto: true, Fixo: true,
 		Itens: []Item{{Rota: "/config/pessoas", Nome: "Pessoas", Icone: "users", Papel: PapelAdmin}}},
 	{Key: Setores, Nome: "Setores e cidades", Descricao: "Setores, módulos por setor e cidades.", Categoria: "configuracoes", Papel: PapelSuperadmin, Escopos: compartilhado, Pronto: true, Fixo: true,

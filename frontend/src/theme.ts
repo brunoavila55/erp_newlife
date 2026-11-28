@@ -13,7 +13,7 @@ function apply() {
   const dark = t === 'escuro' || (t === 'sistema' && media.matches)
   if (dark) document.documentElement.dataset.theme = 'dark'
   else delete document.documentElement.dataset.theme
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0e2238' : '#123456')
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#071431' : '#0a2463')
 }
 
 export function setTheme(t: Theme) {

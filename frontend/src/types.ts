@@ -60,11 +60,14 @@ export interface NavItem {
   funcoes?: string[]
   modulo: string
   read_only: boolean
+  /** Submenu dentro da categoria (ex.: "Cadastros"). */
+  grupo?: string
 }
 
 export interface NavGroup {
   key: string
   nome: string
+  icone: string
   itens: NavItem[]
 }
 
