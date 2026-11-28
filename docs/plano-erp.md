@@ -76,7 +76,7 @@ Os sistemas antigos tinham cadeias rígidas. Por exemplo, um roteador recebido n
 - [x] **2. Workspace:** tickets, tarefas, calendário, plantão (+ TV), técnicos/ponto, avisos, links, painel.
 - [x] **3. NOC/FTTH:** monitor ICMP + topologia + TVs, PON/CTO.
 - [x] **4. Frota e wiki:** rastreador STC + POPs + notificações, wiki, assistente ERP.
-- [ ] **5. Deploy** na VM 177.72.80.11 em `erp.newlifefibra.com.br` (rede `newlife-erp-edge`, NPM), removendo o `newlife-comercial`.
+- [x] **5. Deploy** na VM 177.72.80.11 em `erp.newlifefibra.com.br` (rede `newlife-erp-edge`, NPM), removendo o `newlife-comercial`.
 
 Os fontes de referência ficam em `/home/bruno/projects/newlife_estoque` e no clone de `brunoavila55/projetos_tiiv`.
 
@@ -139,3 +139,8 @@ Os fontes de referência ficam em `/home/bruno/projects/newlife_estoque` e no cl
 - **Assistente ERP:** importação do Confluence portada do TIIV (concessão no banco, 24 h ou 1 h após erro) e resposta com o modelo de visão da Workers AI, citando fontes e mostrando as capturas.
 - **Rádio:** tocador da Radio Browser no topo (hls.js carregado sob demanda).
 - **Tema escuro:** claro, escuro ou do sistema, no menu do perfil. As cores do CSS viraram variáveis e o escuro tem paleta própria; o tema é aplicado no `<head>` para não piscar.
+
+### Fase 5 — Deploy (2026-11-28)
+
+- No ar em https://erp.newlifefibra.com.br: VM .11, `/srv/newlife_erp` (clone do GitHub), rede `newlife-erp-edge` e proxy host no NPM com Let's Encrypt, Force SSL, HTTP/2 e limite de upload de 25 MB.
+- O `newlife-comercial` e o estoque antigo (`newlife-retiradas`) foram desligados com `docker compose down`, sem `-v`. Os volumes `newlife-comercial_pgdata`, `newlife-retiradas_postgres-data` e `newlife-retiradas_seaweed-data` continuam na VM até alguém decidir apagá-los.

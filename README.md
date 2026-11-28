@@ -51,7 +51,7 @@ cd frontend && npm install && npm run dev
 
 ## Deploy (VM 177.72.80.11)
 
-Código em `/srv/newlife_erp`. Nenhuma porta é publicada no host: o `nginx-proxy-manager` da VM alcança `newlife-erp-web:80` pela rede `newlife-erp-edge`.
+Código em `/srv/newlife_erp`, um clone deste repositório (`main`). Nenhuma porta é publicada no host: o `nginx-proxy-manager` da VM alcança `newlife-erp-web:80` pela rede `newlife-erp-edge`.
 
 ```bash
 cd /srv/newlife_erp
@@ -61,7 +61,13 @@ docker compose up -d
 docker network connect newlife-erp-edge nginx-proxy-manager   # só na primeira vez
 ```
 
-No nginx-proxy-manager, crie o *Proxy Host* `erp.newlifefibra.com.br` → `http://newlife-erp-web:80`, com SSL Let's Encrypt e *Force SSL*. O DNS precisa apontar para a VM antes. As fotos das coletas ficam no volume `files` e o banco no volume `pgdata`.
+Atualizar depois de um push:
+
+```bash
+cd /srv/newlife_erp && git pull && nice -n 15 docker compose build && docker compose up -d
+```
+
+No nginx-proxy-manager, crie o *Proxy Host* `erp.newlifefibra.com.br` → `http://newlife-erp-web:80`, com SSL Let's Encrypt, *Force SSL*, HTTP/2 e `client_max_body_size 25m;` em *Advanced* (fotos e planilhas). O DNS precisa apontar para a VM antes. As fotos das coletas ficam no volume `files` e o banco no volume `pgdata`.
 
 Backup:
 
