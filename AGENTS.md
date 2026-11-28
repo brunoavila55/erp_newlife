@@ -50,7 +50,7 @@ cd backend && gofmt -l internal && go vet ./... && go test ./...
 cd frontend && npx tsc -b && npm run build
 ```
 
-Para mudanças de tela, abra no navegador e confira os temas claro e escuro. Os testes de integração do backend usam o Postgres local (veja "Desenvolvimento" no README).
+Os testes do backend são unitários e não precisam de banco. As regras que dependem do SQL (triggers de custódia, cálculos, permissões) devem ser exercitadas pela API contra o Postgres local (veja "Desenvolvimento" no README). Para mudanças de tela, abra no navegador e confira os temas claro e escuro.
 
 No ambiente local com podman (Fedora/SELinux), monte volumes com `:z`, **nunca** `:Z`: o rótulo privado quebra os outros containers que usam a mesma pasta, como o dev server do Vite.
 
