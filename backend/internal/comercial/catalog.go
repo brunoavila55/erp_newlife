@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"newlife-erp/internal/db"
@@ -15,17 +16,19 @@ import (
 // ---------- configurações gerais ----------
 
 type Settings struct {
-	CompanyName         string `json:"company_name"`
-	CompanyDoc          string `json:"company_doc"`
-	CompanyAddress      string `json:"company_address"`
-	CompanyPhone        string `json:"company_phone"`
-	CompanyEmail        string `json:"company_email"`
-	QuoteValidityDays   int    `json:"quote_validity_days"`
-	LineReservationDays int    `json:"line_reservation_days"`
-	ProrataEnabled      bool   `json:"prorata_enabled"`
-	PDFEnabled          bool   `json:"pdf_enabled"`
-	PDFFooter           string `json:"pdf_footer"`
-	DueDays             []int  `json:"due_days"`
+	CompanyName    string `json:"company_name"`
+	CompanyDoc     string `json:"company_doc"`
+	CompanyAddress string `json:"company_address"` // padrão, para cidades sem endereço próprio
+	// CompanyAddresses é o endereço do cabeçalho por cidade (chave: id da cidade).
+	CompanyAddresses    map[string]string `json:"company_addresses"`
+	CompanyPhone        string            `json:"company_phone"`
+	CompanyEmail        string            `json:"company_email"`
+	QuoteValidityDays   int               `json:"quote_validity_days"`
+	LineReservationDays int               `json:"line_reservation_days"`
+	ProrataEnabled      bool              `json:"prorata_enabled"`
+	PDFEnabled          bool              `json:"pdf_enabled"`
+	PDFFooter           string            `json:"pdf_footer"`
+	DueDays             []int             `json:"due_days"`
 }
 
 func loadSettings(ctx context.Context, q db.Querier) (Settings, error) {
@@ -38,7 +41,20 @@ func loadSettings(ctx context.Context, q db.Querier) (Settings, error) {
 		return s, err
 	}
 	err := json.Unmarshal(raw, &s)
+	if s.CompanyAddresses == nil {
+		s.CompanyAddresses = map[string]string{}
+	}
 	return s, err
+}
+
+// AddressFor devolve o endereço do cabeçalho para a cidade, ou o padrão.
+func (s Settings) AddressFor(cityID *int64) string {
+	if cityID != nil {
+		if v := strings.TrimSpace(s.CompanyAddresses[strconv.FormatInt(*cityID, 10)]); v != "" {
+			return v
+		}
+	}
+	return s.CompanyAddress
 }
 
 func (a *App) getSettings(w http.ResponseWriter, r *http.Request) {
@@ -68,6 +84,17 @@ func (a *App) putSettings(w http.ResponseWriter, r *http.Request) {
 	if s.DueDays == nil {
 		s.DueDays = []int{}
 	}
+	addresses := map[string]string{}
+	for k, v := range s.CompanyAddresses {
+		if _, err := strconv.ParseInt(k, 10, 64); err != nil {
+			web.Error(w, http.StatusBadRequest, "dados_invalidos", "Cidade inválida no endereço da proposta.")
+			return
+		}
+		if v = strings.TrimSpace(v); v != "" {
+			addresses[k] = v
+		}
+	}
+	s.CompanyAddresses = addresses
 	raw, _ := json.Marshal(s)
 	if _, err := a.DB.Exec(r.Context(), `insert into settings (key, value) values ('comercial', $1)
 		on conflict (key) do update set value = excluded.value, updated_at = now()`, raw); err != nil {

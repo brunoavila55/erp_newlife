@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, errMsg } from '../../api'
 import { useComercial } from './context'
 import { Alert, Field, Loading, PageHeader, Toggle } from '../../components/ui'
-import type { Settings } from '../../types'
+import type { City, Settings } from '../../types'
 
 export default function SettingsPage() {
   const { refreshSettings } = useComercial()
@@ -10,11 +10,14 @@ export default function SettingsPage() {
   const [dueText, setDueText] = useState('')
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
 
+  const [cities, setCities] = useState<City[]>([])
+
   useEffect(() => {
     api.get<Settings>('/comercial/settings').then((v) => {
-      setS(v)
+      setS({ ...v, company_addresses: v.company_addresses ?? {} })
       setDueText(v.due_days.join(', '))
     })
+    api.get<City[]>('/cidades').then(setCities).catch(() => setCities([]))
   }, [])
 
   if (!s) return <Loading />
@@ -46,7 +49,26 @@ export default function SettingsPage() {
             <Field label="CNPJ"><input value={s.company_doc} onChange={(e) => set('company_doc', e.target.value)} /></Field>
             <Field label="Telefone"><input value={s.company_phone} onChange={(e) => set('company_phone', e.target.value)} /></Field>
             <Field label="E-mail"><input value={s.company_email} onChange={(e) => set('company_email', e.target.value)} /></Field>
-            <div className="span-2"><Field label="Endereço"><input value={s.company_address} onChange={(e) => set('company_address', e.target.value)} /></Field></div>
+          </div>
+          <h3>Endereço por cidade</h3>
+          <p className="muted small">
+            A proposta usa o endereço da cidade em que o orçamento foi criado. Cidade sem endereço próprio usa o endereço padrão.
+          </p>
+          <div className="form-grid">
+            {cities.filter((c) => c.active).map((c) => (
+              <Field key={c.id} label={c.name}>
+                <input
+                  value={s.company_addresses[c.id] ?? ''}
+                  placeholder={s.company_address || 'Rua, número, bairro'}
+                  onChange={(e) => set('company_addresses', { ...s.company_addresses, [c.id]: e.target.value })}
+                />
+              </Field>
+            ))}
+            <div className="span-2">
+              <Field label="Endereço padrão" hint="Para cidades sem endereço próprio e orçamentos sem cidade">
+                <input value={s.company_address} onChange={(e) => set('company_address', e.target.value)} />
+              </Field>
+            </div>
           </div>
         </section>
         <section className="card">

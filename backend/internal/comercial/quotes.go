@@ -3,6 +3,7 @@ package comercial
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"newlife-erp/internal/db"
 	"newlife-erp/internal/document"
 	"newlife-erp/internal/erp"
+	"newlife-erp/internal/plataforma"
 	"newlife-erp/internal/pricing"
 	"newlife-erp/internal/web"
 )
@@ -324,12 +326,21 @@ func (a *App) saveQuote(w http.ResponseWriter, r *http.Request, id int64) {
 	calcJSON, _ := json.Marshal(res)
 
 	if id == 0 {
+		// A cidade em que o orçamento nasce define o endereço do cabeçalho da
+		// proposta. Sem cidade (admin sem cidade escolhida), usa o endereço padrão.
+		var cityID *int64
+		if c, cerr := a.P.Cidade(r); cerr == nil {
+			cityID = &c
+		} else if !errors.Is(cerr, plataforma.ErrSemCidade) {
+			web.Internal(w, r, cerr)
+			return
+		}
 		err = tx.QueryRow(ctx, `insert into quotes (seller_id, sale_type_id, customer_type, customer_name, customer_doc, customer_data,
 			selections, calc, discount_bp, subtotal_monthly_cents, discount_cents, total_monthly_cents, total_once_cents, first_invoice_cents,
-			activation_date, due_day, notes, valid_until)
-			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, current_date + $18::int) returning id`,
+			activation_date, due_day, notes, valid_until, city_id)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, current_date + $18::int, $19) returning id`,
 			sellerID, in.SaleTypeID, in.CustomerType, name, doc, dataJSON, selJSON, calcJSON, res.DiscountBP, res.SubtotalMonthly,
-			res.DiscountCents, res.TotalMonthly, res.TotalOnce, res.FirstInvoice, activation, dueDay, in.Notes, settings.QuoteValidityDays).Scan(&id)
+			res.DiscountCents, res.TotalMonthly, res.TotalOnce, res.FirstInvoice, activation, dueDay, in.Notes, settings.QuoteValidityDays, cityID).Scan(&id)
 		if err == nil {
 			_, err = tx.Exec(ctx, `update quotes set code = 'ORC-' || to_char(created_at at time zone 'America/Sao_Paulo', 'YYYY') || '-' || lpad(id::text, 5, '0') where id=$1`, id)
 		}

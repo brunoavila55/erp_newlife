@@ -43,12 +43,17 @@ func (a *App) quotePDF(w http.ResponseWriter, r *http.Request) {
 			customer = append(customer, pdf.Field{Label: f.Label, Value: v})
 		}
 	}
+	var cityID *int64
+	if err := a.DB.QueryRow(ctx, `select city_id from quotes where id=$1`, d.ID).Scan(&cityID); err != nil {
+		web.Internal(w, r, err)
+		return
+	}
 	loc, _ := time.LoadLocation("America/Sao_Paulo")
 	if loc == nil {
 		loc = time.UTC
 	}
 	doc := pdf.Document{
-		CompanyName: settings.CompanyName, CompanyDoc: settings.CompanyDoc, CompanyAddress: settings.CompanyAddress,
+		CompanyName: settings.CompanyName, CompanyDoc: settings.CompanyDoc, CompanyAddress: settings.AddressFor(cityID),
 		CompanyPhone: settings.CompanyPhone, CompanyEmail: settings.CompanyEmail, Footer: settings.PDFFooter,
 		Code: d.Code, CreatedAt: d.UpdatedAt.In(loc).Format("02/01/2006"), SellerName: d.SellerName, SaleType: d.SaleTypeName,
 		CustomerType: d.CustomerType, Customer: customer, Calc: d.Calc, Notes: d.Notes,

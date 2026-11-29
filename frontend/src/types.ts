@@ -60,8 +60,12 @@ export interface NavItem {
   funcoes?: string[]
   modulo: string
   read_only: boolean
-  /** Submenu dentro da categoria (ex.: "Cadastros"). */
+  /** Submenu dentro da categoria. */
   grupo?: string
+  /** Tela de cadastro ou ajuste: fica em Configurações, fora do menu lateral. */
+  config?: boolean
+  /** Frase curta do cartão em Configurações. */
+  ajuda?: string
 }
 
 export interface NavGroup {
@@ -80,6 +84,8 @@ export interface Funcao {
 export interface Contexto {
   user: User
   navegacao: NavGroup[]
+  /** Telas de configuração que a pessoa alcança, por categoria. */
+  configuracoes: NavGroup[]
   modulos: Record<string, ModuleConfig>
   cidades: City[]
   setores: { id: number; name: string }[]
@@ -110,6 +116,8 @@ export interface Settings {
   company_name: string
   company_doc: string
   company_address: string
+  /** Endereço do cabeçalho da proposta por cidade (chave: id da cidade). */
+  company_addresses: Record<string, string>
   company_phone: string
   company_email: string
   quote_validity_days: number
