@@ -3,27 +3,19 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, errMsg } from '../../api'
 import { useComercial } from './context'
 import CustomerInput from './CustomerInput'
+import ProductSheet from './ProductSheet'
 import QuoteTotals from './QuoteTotals'
 import { Alert, Empty, Field, Loading, PageHeader, PercentInput } from '../../components/ui'
-import { brl, pct } from '../../format'
-import type { Calc, CustomerField, CustomerType, PhoneLine, Product, QuoteDetail, SaleType, Selection } from '../../types'
+import { pct } from '../../format'
+import type { Calc, CustomerField, CustomerType, PhoneLine, QuoteDetail, SaleType, Selection } from '../../types'
 
 const emptySel = (productId: number): Selection => ({ product_id: productId, qty: 0, option_ids: [], line_ids: [], checked: false })
-
-function priceText(p: { pf_monthly: number; pj_monthly: number; pf_once: number; pj_once: number }, ct: CustomerType, unit = '') {
-  const m = ct === 'pj' ? p.pj_monthly : p.pf_monthly
-  const o = ct === 'pj' ? p.pj_once : p.pf_once
-  const parts = []
-  if (m > 0 || o === 0) parts.push(`${brl(m)}/mês${unit}`)
-  if (o > 0) parts.push(`${brl(o)} único${unit}`)
-  return parts.join(' + ')
-}
 
 export default function QuoteEditor() {
   const { id } = useParams()
   const quoteId = id ? Number(id) : 0
   const nav = useNavigate()
-  const { settings, maxDiscount } = useComercial()
+  const { settings, maxDiscount, manager } = useComercial()
 
   const [saleTypes, setSaleTypes] = useState<SaleType[] | null>(null)
   const [fields, setFields] = useState<CustomerField[]>([])
@@ -123,7 +115,7 @@ export default function QuoteEditor() {
     const mine = ++seq.current
     const t = setTimeout(() => {
       api
-        .post<Calc>('/quotes/preview', { ...JSON.parse(calcKey), quote_id: quoteId })
+        .post<Calc>('/comercial/quotes/preview', { ...JSON.parse(calcKey), quote_id: quoteId })
         .then((c) => mine === seq.current && setCalc(c))
         .catch(() => {})
     }, 250)
@@ -211,20 +203,19 @@ export default function QuoteEditor() {
           {saleType && (
             <section className="card">
               <h2><span className="step">2</span> Produtos</h2>
-              {products.length === 0 && <Empty>Nenhum produto disponível para {customerType.toUpperCase()}.</Empty>}
-              <div className="products">
-                {products.map((p) => (
-                  <ProductInput
-                    key={p.id}
-                    product={p}
-                    customerType={customerType}
-                    selection={selections[p.id] ?? emptySel(p.id)}
-                    onChange={(c) => update(p.id, c)}
-                    lines={lines}
-                    issues={issuesFor(p.id).map((i) => i.message)}
-                  />
-                ))}
-              </div>
+              {products.length === 0 ? (
+                <Empty>Nenhum produto disponível para {customerType.toUpperCase()}. Peça ao admin para cadastrar no catálogo.</Empty>
+              ) : (
+                <ProductSheet
+                  products={products}
+                  customerType={customerType}
+                  selections={selections}
+                  onChange={update}
+                  lines={lines}
+                  issuesFor={(pid) => issuesFor(pid).map((i) => i.message)}
+                  showCost={manager}
+                />
+              )}
             </section>
           )}
 
@@ -305,123 +296,3 @@ export default function QuoteEditor() {
   )
 }
 
-function ProductInput({
-  product: p,
-  customerType,
-  selection,
-  onChange,
-  lines,
-  issues,
-}: {
-  product: Product
-  customerType: CustomerType
-  selection: Selection
-  onChange: (c: Partial<Selection>) => void
-  lines: PhoneLine[]
-  issues: string[]
-}) {
-  const limits = [
-    p.min_qty > 0 || p.required ? `mín. ${Math.max(p.min_qty, p.required ? 1 : 0)}` : '',
-    p.max_qty > 0 ? `máx. ${p.max_qty}` : '',
-    p.included_qty > 0 ? `${p.included_qty} incluso(s)` : '',
-  ].filter(Boolean).join(' · ')
-
-  return (
-    <div className={'product' + (issues.length ? ' has-issue' : '')}>
-      <div className="product-head">
-        <div>
-          <strong>{p.name}{p.required && <span className="req"> *</span>}</strong>
-          {p.description && <div className="muted small">{p.description}</div>}
-        </div>
-        {(p.kind === 'line' || p.kind === 'quantity' || p.kind === 'boolean') && (
-          <div className="price-tag">{priceText(p.prices, customerType, p.kind === 'boolean' ? '' : ' cada')}</div>
-        )}
-      </div>
-
-      {p.kind === 'quantity' && (
-        <div className="stepper-row">
-          <div className="stepper">
-            <button type="button" onClick={() => onChange({ qty: Math.max(0, selection.qty - 1) })} aria-label="Diminuir">−</button>
-            <input
-              inputMode="numeric"
-              value={selection.qty}
-              onChange={(e) => onChange({ qty: Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0) })}
-            />
-            <button type="button" onClick={() => onChange({ qty: selection.qty + 1 })} aria-label="Aumentar">+</button>
-          </div>
-          {limits && <span className="muted small">{limits}</span>}
-        </div>
-      )}
-
-      {p.kind === 'boolean' && (
-        <label className="check">
-          <input type="checkbox" checked={selection.checked} onChange={(e) => onChange({ checked: e.target.checked })} />
-          Incluir
-        </label>
-      )}
-
-      {(p.kind === 'single' || p.kind === 'multi') && (
-        <div className="options">
-          {p.options.filter((o) => o.active).map((o) => {
-            const on = selection.option_ids.includes(o.id)
-            return (
-              <label key={o.id} className={'option' + (on ? ' selected' : '')}>
-                <input
-                  type={p.kind === 'single' ? 'radio' : 'checkbox'}
-                  name={`p${p.id}`}
-                  checked={on}
-                  onChange={() => {
-                    if (p.kind === 'single') onChange({ option_ids: on && !p.required ? [] : [o.id] })
-                    else onChange({ option_ids: on ? selection.option_ids.filter((x) => x !== o.id) : [...selection.option_ids, o.id] })
-                  }}
-                  onClick={() => {
-                    // permite desmarcar rádio de produto opcional
-                    if (p.kind === 'single' && on && !p.required) onChange({ option_ids: [] })
-                  }}
-                />
-                <span className="option-name">{o.name}</span>
-                <span className="option-price">{priceText(o.prices, customerType)}</span>
-              </label>
-            )
-          })}
-        </div>
-      )}
-
-      {p.kind === 'line' && <LinePicker lines={lines} selected={selection.line_ids} onChange={(ids) => onChange({ line_ids: ids })} limits={limits} max={p.max_qty} />}
-
-      {issues.map((i) => <div key={i} className="field-error">{i}</div>)}
-    </div>
-  )
-}
-
-function LinePicker({ lines, selected, onChange, limits, max }: { lines: PhoneLine[]; selected: number[]; onChange: (ids: number[]) => void; limits: string; max: number }) {
-  const [q, setQ] = useState('')
-  const byId = new Map(lines.map((l) => [l.id, l]))
-  const needle = q.trim().toLowerCase()
-  const available = lines.filter((l) => !selected.includes(l.id) && (!needle || l.number.toLowerCase().includes(needle) || l.area.toLowerCase().includes(needle)))
-  const full = max > 0 && selected.length >= max
-  return (
-    <div className="line-picker">
-      <div className="chips">
-        {selected.length === 0 && <span className="muted small">Nenhuma linha escolhida.</span>}
-        {selected.map((id) => (
-          <span key={id} className="chip">
-            {byId.get(id)?.number ?? `#${id}`}
-            <button type="button" onClick={() => onChange(selected.filter((x) => x !== id))} aria-label="Remover">×</button>
-          </span>
-        ))}
-        {limits && <span className="muted small">{limits}</span>}
-      </div>
-      <input placeholder="Buscar número ou região…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="line-list">
-        {available.length === 0 && <div className="muted small pad">Nenhuma linha disponível{needle ? ' para essa busca' : ''}.</div>}
-        {available.slice(0, 60).map((l) => (
-          <button key={l.id} type="button" disabled={full} onClick={() => onChange([...selected, l.id])}>
-            <span>{l.number}</span>
-            <span className="muted small">{l.area}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}

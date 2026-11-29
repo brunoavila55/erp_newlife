@@ -36,10 +36,18 @@ func (p Price) For(customerType string) (int64, int64) {
 	return p.PFMonthly, p.PFOnce
 }
 
+// Cost é o custo interno de uma unidade para a empresa (igual para PF e PJ).
+// Só gerente e admin enxergam; nunca vai para o PDF do cliente.
+type Cost struct {
+	Monthly int64 `json:"monthly"`
+	Once    int64 `json:"once"`
+}
+
 type Option struct {
 	ID    int64
 	Name  string
 	Price Price
+	Cost  Cost
 }
 
 type Product struct {
@@ -52,6 +60,7 @@ type Product struct {
 	MaxQty       int // 0 = sem limite
 	IncludedQty  int // quantidade inclusa sem custo (franquia)
 	Price        Price
+	Cost         Cost
 	Options      []Option
 }
 
@@ -107,6 +116,19 @@ type Item struct {
 	UnitOnce    int64  `json:"unit_once"`
 	Monthly     int64  `json:"monthly"`
 	Once        int64  `json:"once"`
+	CostMonthly int64  `json:"cost_monthly,omitempty"`
+	CostOnce    int64  `json:"cost_once,omitempty"`
+}
+
+// CostSummary compara o custo com a receita, como na planilha de orçamento:
+// receita mensal é a mensalidade com desconto e antes dos encargos.
+type CostSummary struct {
+	Monthly        int64 `json:"monthly"`
+	Once           int64 `json:"once"`
+	RevenueMonthly int64 `json:"revenue_monthly"`
+	RevenueOnce    int64 `json:"revenue_once"`
+	MarginMonthly  int64 `json:"margin_monthly"`
+	MarginBP       int   `json:"margin_bp"` // margem sobre a receita mensal; 0 sem receita
 }
 
 type ChargeLine struct {
@@ -149,6 +171,19 @@ type Result struct {
 	Fidelity        *Fidelity    `json:"fidelity,omitempty"`
 	Issues          []Issue      `json:"issues"`
 	LineIDs         []int64      `json:"line_ids"`
+	Cost            *CostSummary `json:"cost,omitempty"`
+}
+
+// WithoutCost devolve uma cópia sem os custos, para quem não é gerente.
+func (r Result) WithoutCost() Result {
+	r.Cost = nil
+	items := make([]Item, len(r.Items))
+	for i, it := range r.Items {
+		it.CostMonthly, it.CostOnce = 0, 0
+		items[i] = it
+	}
+	r.Items = items
+	return r
 }
 
 // Visible indica se o produto aparece para o tipo de cliente.
@@ -248,6 +283,8 @@ func Calculate(catalog Catalog, in Input) Result {
 				Qty: qty, BillableQty: billable,
 				UnitMonthly: unitM, UnitOnce: unitO,
 				Monthly: unitM * int64(billable), Once: unitO * int64(billable),
+				// O custo vale para todas as unidades, inclusive as inclusas.
+				CostMonthly: p.Cost.Monthly * int64(qty), CostOnce: p.Cost.Once * int64(qty),
 			})
 
 		case KindBoolean:
@@ -257,6 +294,7 @@ func Calculate(catalog Catalog, in Input) Result {
 			res.Items = append(res.Items, Item{
 				ProductID: p.ID, Name: p.Name, Qty: 1, BillableQty: 1,
 				UnitMonthly: unitM, UnitOnce: unitO, Monthly: unitM, Once: unitO,
+				CostMonthly: p.Cost.Monthly, CostOnce: p.Cost.Once,
 			})
 
 		case KindSingle, KindMulti:
@@ -265,8 +303,8 @@ func Calculate(catalog Catalog, in Input) Result {
 				picked[id] = true
 			}
 			count := 0
-			for _, o := range p.Options {
-				if !picked[o.ID] {
+			for _, opt := range p.Options {
+				if !picked[opt.ID] {
 					continue
 				}
 				if p.Kind == KindSingle && count == 1 {
@@ -274,10 +312,11 @@ func Calculate(catalog Catalog, in Input) Result {
 					break
 				}
 				count++
-				m, o1 := o.Price.For(in.CustomerType)
+				m, o1 := opt.Price.For(in.CustomerType)
 				res.Items = append(res.Items, Item{
-					ProductID: p.ID, OptionID: o.ID, Name: p.Name, Detail: o.Name,
+					ProductID: p.ID, OptionID: opt.ID, Name: p.Name, Detail: opt.Name,
 					Qty: 1, BillableQty: 1, UnitMonthly: m, UnitOnce: o1, Monthly: m, Once: o1,
+					CostMonthly: opt.Cost.Monthly, CostOnce: opt.Cost.Once,
 				})
 			}
 			if p.Required && count == 0 {
@@ -300,6 +339,18 @@ func Calculate(catalog Catalog, in Input) Result {
 
 	monthlyBase := res.SubtotalMonthly - res.DiscountCents
 	onceBase := res.SubtotalOnce
+
+	cost := &CostSummary{RevenueMonthly: monthlyBase, RevenueOnce: onceBase}
+	for _, it := range res.Items {
+		cost.Monthly += it.CostMonthly
+		cost.Once += it.CostOnce
+	}
+	cost.MarginMonthly = monthlyBase - cost.Monthly
+	if monthlyBase > 0 {
+		cost.MarginBP = int(cost.MarginMonthly * 10000 / monthlyBase)
+	}
+	res.Cost = cost
+
 	res.TotalMonthly = monthlyBase
 	res.TotalOnce = onceBase
 

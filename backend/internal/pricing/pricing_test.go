@@ -107,3 +107,39 @@ func TestNoChargesWhenNoneRegistered(t *testing.T) {
 		t.Fatalf("encargos não cadastrados apareceram: %+v", res.Charges)
 	}
 }
+
+func TestCostAndMargin(t *testing.T) {
+	cat := Catalog{Products: []Product{
+		{ID: 1, Name: "Número por minutagem", Kind: KindQuantity, IncludedQty: 1, Price: Price{PFMonthly: 990}, Cost: Cost{Monthly: 580}},
+		{ID: 2, Name: "Instalação", Kind: KindSingle, Required: true, Options: []Option{
+			{ID: 21, Name: "Residencial", Price: Price{PFOnce: 9000}, Cost: Cost{Once: 25000}},
+		}},
+	}}
+	res := Calculate(cat, Input{CustomerType: "pf", DiscountBP: 1000, Selections: []Selection{
+		{ProductID: 1, Qty: 3},
+		{ProductID: 2, OptionIDs: []int64{21}},
+	}})
+	if len(res.Issues) != 0 {
+		t.Fatalf("issues inesperados: %+v", res.Issues)
+	}
+	c := res.Cost
+	// 3 números custam 3*5,80 (a unidade inclusa também custa); receita (3-1)*9,90 - 10%.
+	if c == nil || c.Monthly != 3*580 || c.Once != 25000 {
+		t.Fatalf("custo = %+v", c)
+	}
+	revenue := int64(2*990) - percentOf(2*990, 1000)
+	if c.RevenueMonthly != revenue || c.MarginMonthly != revenue-3*580 || c.RevenueOnce != 9000 {
+		t.Fatalf("receita/margem = %+v", c)
+	}
+	if c.MarginBP != int((revenue-3*580)*10000/revenue) {
+		t.Fatalf("margem %% = %d", c.MarginBP)
+	}
+
+	hidden := res.WithoutCost()
+	if hidden.Cost != nil || hidden.Items[0].CostMonthly != 0 || hidden.Items[1].CostOnce != 0 {
+		t.Fatalf("custo vazou: %+v", hidden)
+	}
+	if res.Items[0].CostMonthly != 3*580 {
+		t.Fatal("WithoutCost alterou o original")
+	}
+}

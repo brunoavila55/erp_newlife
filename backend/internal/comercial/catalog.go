@@ -201,12 +201,13 @@ func (p Prices) valid() bool {
 }
 
 type ProductOption struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Prices   Prices `json:"prices"`
-	MKCode   string `json:"mk_code"`
-	Position int    `json:"position"`
-	Active   bool   `json:"active"`
+	ID       int64        `json:"id"`
+	Name     string       `json:"name"`
+	Prices   Prices       `json:"prices"`
+	Costs    pricing.Cost `json:"costs"`
+	MKCode   string       `json:"mk_code"`
+	Position int          `json:"position"`
+	Active   bool         `json:"active"`
 }
 
 type Product struct {
@@ -221,6 +222,7 @@ type Product struct {
 	MaxQty       int             `json:"max_qty"`
 	IncludedQty  int             `json:"included_qty"`
 	Prices       Prices          `json:"prices"`
+	Costs        pricing.Cost    `json:"costs"`
 	MKCode       string          `json:"mk_code"`
 	Position     int             `json:"position"`
 	Active       bool            `json:"active"`
@@ -266,7 +268,8 @@ func loadSaleTypes(ctx context.Context, q db.Querier, id int64, onlyActive bool)
 	}
 
 	prows, err := q.Query(ctx, `select id, sale_type_id, name, description, kind, customer_type, required, min_qty, max_qty, included_qty,
-		price_pf_monthly_cents, price_pj_monthly_cents, price_pf_once_cents, price_pj_once_cents, mk_code, position, active
+		price_pf_monthly_cents, price_pj_monthly_cents, price_pf_once_cents, price_pj_once_cents, cost_monthly_cents, cost_once_cents,
+		mk_code, position, active
 		from products where ($1 = 0 or sale_type_id = $1) and (not $2 or active) order by position, id`, id, onlyActive)
 	if err != nil {
 		return nil, err
@@ -275,7 +278,7 @@ func loadSaleTypes(ctx context.Context, q db.Querier, id int64, onlyActive bool)
 	for prows.Next() {
 		var p Product
 		if err := prows.Scan(&p.ID, &p.SaleTypeID, &p.Name, &p.Description, &p.Kind, &p.CustomerType, &p.Required, &p.MinQty, &p.MaxQty,
-			&p.IncludedQty, &p.Prices.PFMonthly, &p.Prices.PJMonthly, &p.Prices.PFOnce, &p.Prices.PJOnce, &p.MKCode, &p.Position, &p.Active); err != nil {
+			&p.IncludedQty, &p.Prices.PFMonthly, &p.Prices.PJMonthly, &p.Prices.PFOnce, &p.Prices.PJOnce, &p.Costs.Monthly, &p.Costs.Once, &p.MKCode, &p.Position, &p.Active); err != nil {
 			prows.Close()
 			return nil, err
 		}
@@ -293,7 +296,7 @@ func loadSaleTypes(ctx context.Context, q db.Querier, id int64, onlyActive bool)
 	}
 
 	orows, err := q.Query(ctx, `select o.id, o.product_id, o.name, o.price_pf_monthly_cents, o.price_pj_monthly_cents, o.price_pf_once_cents,
-		o.price_pj_once_cents, o.mk_code, o.position, o.active
+		o.price_pj_once_cents, o.cost_monthly_cents, o.cost_once_cents, o.mk_code, o.position, o.active
 		from product_options o join products p on p.id = o.product_id
 		where ($1 = 0 or p.sale_type_id = $1) and (not $2 or o.active) order by o.position, o.id`, id, onlyActive)
 	if err != nil {
@@ -304,7 +307,7 @@ func loadSaleTypes(ctx context.Context, q db.Querier, id int64, onlyActive bool)
 		var o ProductOption
 		var productID int64
 		if err := orows.Scan(&o.ID, &productID, &o.Name, &o.Prices.PFMonthly, &o.Prices.PJMonthly, &o.Prices.PFOnce, &o.Prices.PJOnce,
-			&o.MKCode, &o.Position, &o.Active); err != nil {
+			&o.Costs.Monthly, &o.Costs.Once, &o.MKCode, &o.Position, &o.Active); err != nil {
 			return nil, err
 		}
 		if pos, ok := productIndex[productID]; ok {
@@ -315,19 +318,46 @@ func loadSaleTypes(ctx context.Context, q db.Querier, id int64, onlyActive bool)
 	return types, orows.Err()
 }
 
+func validCost(c pricing.Cost) bool { return c.Monthly >= 0 && c.Once >= 0 }
+
+// hideCosts zera os custos do catálogo para quem não é gerente nem admin.
+func hideCosts(types []SaleType) {
+	for i := range types {
+		for j := range types[i].Products {
+			p := &types[i].Products[j]
+			p.Costs = pricing.Cost{}
+			for k := range p.Options {
+				p.Options[k].Costs = pricing.Cost{}
+			}
+		}
+	}
+}
+
+// visibleCalc tira os custos do cálculo para quem não é gerente nem admin.
+func visibleCalc(u User, res pricing.Result) pricing.Result {
+	if u.IsManager() {
+		return res
+	}
+	return res.WithoutCost()
+}
+
 func (a *App) listSaleTypes(w http.ResponseWriter, r *http.Request) {
-	onlyActive := !(a.user(r).IsAdmin() && r.URL.Query().Get("all") == "1")
+	u := a.user(r)
+	onlyActive := !(u.IsAdmin() && r.URL.Query().Get("all") == "1")
 	list, err := loadSaleTypes(r.Context(), a.DB, 0, onlyActive)
 	if err != nil {
 		web.Internal(w, r, err)
 		return
 	}
+	if !u.IsManager() {
+		hideCosts(list)
+	}
 	web.JSON(w, http.StatusOK, list)
 }
 
 func (a *App) getSaleType(w http.ResponseWriter, r *http.Request) {
-	onlyActive := !a.user(r).IsAdmin()
-	list, err := loadSaleTypes(r.Context(), a.DB, web.PathID(r), onlyActive)
+	u := a.user(r)
+	list, err := loadSaleTypes(r.Context(), a.DB, web.PathID(r), !u.IsAdmin())
 	if err != nil {
 		web.Internal(w, r, err)
 		return
@@ -335,6 +365,9 @@ func (a *App) getSaleType(w http.ResponseWriter, r *http.Request) {
 	if len(list) == 0 {
 		web.Error(w, http.StatusNotFound, "nao_encontrado", "Tipo de venda não encontrado.")
 		return
+	}
+	if !u.IsManager() {
+		hideCosts(list)
 	}
 	web.JSON(w, http.StatusOK, list[0])
 }
@@ -427,8 +460,8 @@ func (a *App) saveProduct(w http.ResponseWriter, r *http.Request) {
 	case p.MinQty < 0 || p.MaxQty < 0 || p.IncludedQty < 0 || (p.MaxQty > 0 && p.MinQty > p.MaxQty):
 		web.Error(w, http.StatusBadRequest, "dados_invalidos", "Quantidades mínima/máxima inválidas.")
 		return
-	case !p.Prices.valid():
-		web.Error(w, http.StatusBadRequest, "dados_invalidos", "Preços não podem ser negativos.")
+	case !p.Prices.valid() || !validCost(p.Costs):
+		web.Error(w, http.StatusBadRequest, "dados_invalidos", "Preços e custos não podem ser negativos.")
 		return
 	}
 	needsOptions := p.Kind == pricing.KindSingle || p.Kind == pricing.KindMulti
@@ -438,8 +471,8 @@ func (a *App) saveProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range p.Options {
 		p.Options[i].Name = strings.TrimSpace(p.Options[i].Name)
-		if p.Options[i].Name == "" || !p.Options[i].Prices.valid() {
-			web.Error(w, http.StatusBadRequest, "dados_invalidos", "Toda opção precisa de nome e preços não negativos.")
+		if p.Options[i].Name == "" || !p.Options[i].Prices.valid() || !validCost(p.Options[i].Costs) {
+			web.Error(w, http.StatusBadRequest, "dados_invalidos", "Toda opção precisa de nome, e preços e custos não podem ser negativos.")
 			return
 		}
 	}
@@ -455,16 +488,19 @@ func (a *App) saveProduct(w http.ResponseWriter, r *http.Request) {
 	if id := web.PathID(r); r.Method == http.MethodPut {
 		err = tx.QueryRow(ctx, `update products set name=$2, description=$3, kind=$4, customer_type=$5, required=$6, min_qty=$7, max_qty=$8,
 			included_qty=$9, price_pf_monthly_cents=$10, price_pj_monthly_cents=$11, price_pf_once_cents=$12, price_pj_once_cents=$13,
-			mk_code=$14, position=$15, active=$16 where id=$1 returning id, sale_type_id`,
+			mk_code=$14, position=$15, active=$16, cost_monthly_cents=$17, cost_once_cents=$18 where id=$1 returning id, sale_type_id`,
 			id, p.Name, p.Description, p.Kind, p.CustomerType, p.Required, p.MinQty, p.MaxQty, p.IncludedQty,
-			p.Prices.PFMonthly, p.Prices.PJMonthly, p.Prices.PFOnce, p.Prices.PJOnce, p.MKCode, p.Position, p.Active).Scan(&p.ID, &p.SaleTypeID)
+			p.Prices.PFMonthly, p.Prices.PJMonthly, p.Prices.PFOnce, p.Prices.PJOnce, p.MKCode, p.Position, p.Active,
+			p.Costs.Monthly, p.Costs.Once).Scan(&p.ID, &p.SaleTypeID)
 	} else {
 		p.SaleTypeID = id
 		err = tx.QueryRow(ctx, `insert into products (sale_type_id, name, description, kind, customer_type, required, min_qty, max_qty, included_qty,
-			price_pf_monthly_cents, price_pj_monthly_cents, price_pf_once_cents, price_pj_once_cents, mk_code, position, active)
-			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning id`,
+			price_pf_monthly_cents, price_pj_monthly_cents, price_pf_once_cents, price_pj_once_cents, mk_code, position, active,
+			cost_monthly_cents, cost_once_cents)
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) returning id`,
 			p.SaleTypeID, p.Name, p.Description, p.Kind, p.CustomerType, p.Required, p.MinQty, p.MaxQty, p.IncludedQty,
-			p.Prices.PFMonthly, p.Prices.PJMonthly, p.Prices.PFOnce, p.Prices.PJOnce, p.MKCode, p.Position, p.Active).Scan(&p.ID)
+			p.Prices.PFMonthly, p.Prices.PJMonthly, p.Prices.PFOnce, p.Prices.PJOnce, p.MKCode, p.Position, p.Active,
+			p.Costs.Monthly, p.Costs.Once).Scan(&p.ID)
 	}
 	if err != nil {
 		if web.IsNoRows(err) {
@@ -484,8 +520,10 @@ func (a *App) saveProduct(w http.ResponseWriter, r *http.Request) {
 		for i, o := range p.Options {
 			if o.ID > 0 {
 				tag, err := tx.Exec(ctx, `update product_options set name=$3, price_pf_monthly_cents=$4, price_pj_monthly_cents=$5,
-					price_pf_once_cents=$6, price_pj_once_cents=$7, mk_code=$8, position=$9, active=$10 where id=$1 and product_id=$2`,
-					o.ID, p.ID, o.Name, o.Prices.PFMonthly, o.Prices.PJMonthly, o.Prices.PFOnce, o.Prices.PJOnce, o.MKCode, i*10, o.Active)
+					price_pf_once_cents=$6, price_pj_once_cents=$7, mk_code=$8, position=$9, active=$10, cost_monthly_cents=$11, cost_once_cents=$12
+					where id=$1 and product_id=$2`,
+					o.ID, p.ID, o.Name, o.Prices.PFMonthly, o.Prices.PJMonthly, o.Prices.PFOnce, o.Prices.PJOnce, o.MKCode, i*10, o.Active,
+					o.Costs.Monthly, o.Costs.Once)
 				if err != nil {
 					web.Internal(w, r, err)
 					return
@@ -497,8 +535,10 @@ func (a *App) saveProduct(w http.ResponseWriter, r *http.Request) {
 			}
 			var newID int64
 			if err := tx.QueryRow(ctx, `insert into product_options (product_id, name, price_pf_monthly_cents, price_pj_monthly_cents,
-				price_pf_once_cents, price_pj_once_cents, mk_code, position, active) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-				p.ID, o.Name, o.Prices.PFMonthly, o.Prices.PJMonthly, o.Prices.PFOnce, o.Prices.PJOnce, o.MKCode, i*10, o.Active).Scan(&newID); err != nil {
+				price_pf_once_cents, price_pj_once_cents, mk_code, position, active, cost_monthly_cents, cost_once_cents)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+				p.ID, o.Name, o.Prices.PFMonthly, o.Prices.PJMonthly, o.Prices.PFOnce, o.Prices.PJOnce, o.MKCode, i*10, o.Active,
+				o.Costs.Monthly, o.Costs.Once).Scan(&newID); err != nil {
 				web.Internal(w, r, err)
 				return
 			}
@@ -639,11 +679,11 @@ func toPricingCatalog(st SaleType, charges []Charge) pricing.Catalog {
 		}
 		pp := pricing.Product{
 			ID: p.ID, Name: p.Name, Kind: p.Kind, CustomerType: p.CustomerType, Required: p.Required,
-			MinQty: p.MinQty, MaxQty: p.MaxQty, IncludedQty: p.IncludedQty, Price: pricing.Price(p.Prices),
+			MinQty: p.MinQty, MaxQty: p.MaxQty, IncludedQty: p.IncludedQty, Price: pricing.Price(p.Prices), Cost: p.Costs,
 		}
 		for _, o := range p.Options {
 			if o.Active {
-				pp.Options = append(pp.Options, pricing.Option{ID: o.ID, Name: o.Name, Price: pricing.Price(o.Prices)})
+				pp.Options = append(pp.Options, pricing.Option{ID: o.ID, Name: o.Name, Price: pricing.Price(o.Prices), Cost: o.Costs})
 			}
 		}
 		cat.Products = append(cat.Products, pp)

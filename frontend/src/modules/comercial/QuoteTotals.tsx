@@ -1,5 +1,29 @@
 import { brl, dateBR, pct } from '../../format'
-import type { Calc } from '../../types'
+import type { Calc, CalcCost } from '../../types'
+
+/** Custo x receita, como na planilha. Só chega para gerente e admin e não vai para o PDF. */
+function CostBox({ cost: c }: { cost: CalcCost }) {
+  const negative = c.margin_monthly < 0
+  return (
+    <div className="cost-box" aria-label="Custo e receita (uso interno)">
+      <div className="cost-box-title">Custo x receita <span className="muted small">· interno, não vai para o cliente</span></div>
+      <dl className="sum">
+        <dt>Custo mensal</dt><dd>{brl(c.monthly)}</dd>
+        <dt>Receita mensal</dt><dd>{brl(c.revenue_monthly)}</dd>
+        <dt>Margem mensal</dt>
+        <dd className={negative ? 'cost-neg' : 'cost-pos'}>
+          {brl(c.margin_monthly)}{c.revenue_monthly > 0 && <span className="small"> ({pct(c.margin_bp)})</span>}
+        </dd>
+        {(c.once > 0 || c.revenue_once > 0) && (
+          <>
+            <dt>Instalação/únicos: custo</dt><dd>{brl(c.once)}</dd>
+            <dt>Instalação/únicos: cobrado</dt><dd>{brl(c.revenue_once)}</dd>
+          </>
+        )}
+      </dl>
+    </div>
+  )
+}
 
 /** Resumo de valores do orçamento (usado no editor e na visualização). */
 export default function QuoteTotals({ calc, compact }: { calc: Calc; compact?: boolean }) {
@@ -59,6 +83,7 @@ export default function QuoteTotals({ calc, compact }: { calc: Calc; compact?: b
           <p className="muted small">Mensalidade + valores únicos. Informe ativação e vencimento para calcular o pró-rata.</p>
         )}
       </div>
+      {calc.cost && <CostBox cost={calc.cost} />}
       {calc.fidelity && (
         <p className="fidelity small">
           Fidelidade de {calc.fidelity.months} meses

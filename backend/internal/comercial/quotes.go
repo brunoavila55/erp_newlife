@@ -257,7 +257,7 @@ func (a *App) previewQuote(w http.ResponseWriter, r *http.Request) {
 		web.Internal(w, r, err)
 		return
 	}
-	web.JSON(w, http.StatusOK, res)
+	web.JSON(w, http.StatusOK, visibleCalc(u, res))
 }
 
 func (a *App) createQuote(w http.ResponseWriter, r *http.Request) { a.saveQuote(w, r, 0) }
@@ -307,7 +307,7 @@ func (a *App) saveQuote(w http.ResponseWriter, r *http.Request, id int64) {
 	data, name, doc, custIssues := validateCustomer(fields, in.CustomerData, strict)
 	issues := append(issueMessages(res), custIssues...)
 	if len(issues) > 0 {
-		writeIssues(w, res, issues)
+		writeIssues(w, visibleCalc(u, res), issues)
 		return
 	}
 
@@ -426,11 +426,11 @@ func (a *App) changeQuoteStatus(w http.ResponseWriter, r *http.Request) {
 			return false
 		}
 		if _, _, _, issues := validateCustomer(fields, row.CustomerData, true); len(issues) > 0 {
-			writeIssues(w, row.Calc, issues)
+			writeIssues(w, visibleCalc(u, row.Calc), issues)
 			return false
 		}
 		if len(row.Calc.Issues) > 0 {
-			writeIssues(w, row.Calc, issueMessages(row.Calc))
+			writeIssues(w, visibleCalc(u, row.Calc), issueMessages(row.Calc))
 			return false
 		}
 		return true
@@ -761,6 +761,7 @@ func (a *App) writeQuoteDetail(w http.ResponseWriter, r *http.Request, id int64)
 		return
 	}
 	d.CanEdit = d.Status == "rascunho" || d.Status == "enviado"
+	d.Calc = visibleCalc(u, d.Calc)
 	web.JSON(w, http.StatusOK, d)
 }
 

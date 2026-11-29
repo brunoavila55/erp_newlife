@@ -3,13 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, errMsg } from '../../api'
 import { Alert, Field, Loading, Modal, MoneyInput, PageHeader, Toggle } from '../../components/ui'
 import { AUDIENCE_LABEL, brl, KIND_LABEL } from '../../format'
-import type { Audience, Prices, Product, ProductKind, ProductOption, SaleType } from '../../types'
+import type { Audience, Cost, Prices, Product, ProductKind, ProductOption, SaleType } from '../../types'
 
 const zero: Prices = { pf_monthly: 0, pj_monthly: 0, pf_once: 0, pj_once: 0 }
+const noCost: Cost = { monthly: 0, once: 0 }
+const newOption = (): ProductOption => ({ id: 0, name: '', prices: { ...zero }, costs: { ...noCost }, mk_code: '', position: 0, active: true })
 
 const newProduct = (saleTypeId: number, position: number): Product => ({
   id: 0, sale_type_id: saleTypeId, name: '', description: '', kind: 'quantity', customer_type: 'ambos', required: false,
-  min_qty: 0, max_qty: 0, included_qty: 0, prices: { ...zero }, mk_code: '', position, active: true, options: [],
+  min_qty: 0, max_qty: 0, included_qty: 0, prices: { ...zero }, costs: { ...noCost }, mk_code: '', position, active: true, options: [],
 })
 
 const KIND_HELP: Record<ProductKind, string> = {
@@ -40,7 +42,19 @@ function PriceGrid({ value, onChange }: { value: Prices; onChange: (p: Prices) =
   )
 }
 
+/** Custo interno da empresa por unidade. Não aparece para o vendedor nem no PDF. */
+function CostGrid({ value, onChange }: { value: Cost; onChange: (c: Cost) => void }) {
+  return (
+    <div className="form-grid cost-grid">
+      <Field label="Custo mensal"><MoneyInput value={value.monthly} onChange={(v) => onChange({ ...value, monthly: v })} /></Field>
+      <Field label="Custo único"><MoneyInput value={value.once} onChange={(v) => onChange({ ...value, once: v })} /></Field>
+    </div>
+  )
+}
+
 const priceSummary = (p: Prices) => `PF ${brl(p.pf_monthly)} · PJ ${brl(p.pj_monthly)}`
+const costSummary = (c: Cost) =>
+  [c.monthly > 0 && `${brl(c.monthly)}/mês`, c.once > 0 && `${brl(c.once)} único`].filter(Boolean).join(' + ') || '—'
 
 export default function SaleTypeEdit() {
   const { id } = useParams()
@@ -162,7 +176,7 @@ export default function SaleTypeEdit() {
           <button className="btn btn-primary" onClick={() => { setModalError(''); setEditing(newProduct(st.id, st.products.length * 10)) }}>+ Produto</button>
         </div>
         <table className="table">
-          <thead><tr><th /><th>Produto</th><th>Tipo</th><th>Público</th><th>Preço</th><th>Regras</th><th /></tr></thead>
+          <thead><tr><th /><th>Produto</th><th>Tipo</th><th>Público</th><th>Preço</th><th>Custo</th><th>Regras</th><th /></tr></thead>
           <tbody>
             {st.products.map((p, i) => (
               <tr key={p.id} className={p.active ? '' : 'inactive'}>
@@ -176,13 +190,14 @@ export default function SaleTypeEdit() {
                 <td className="small">
                   {p.kind === 'single' || p.kind === 'multi' ? `${p.options.length} opção(ões)` : priceSummary(p.prices)}
                 </td>
+                <td className="small">{p.kind === 'single' || p.kind === 'multi' ? 'por opção' : costSummary(p.costs)}</td>
                 <td className="small">
                   {[p.required && 'obrigatório', p.min_qty && `mín ${p.min_qty}`, p.max_qty && `máx ${p.max_qty}`, p.included_qty && `${p.included_qty} incluso(s)`].filter(Boolean).join(' · ')}
                 </td>
                 <td className="num"><button className="btn btn-sm" onClick={() => { setModalError(''); setEditing(structuredClone(p)) }}>Editar</button></td>
               </tr>
             ))}
-            {st.products.length === 0 && <tr><td colSpan={7} className="muted">Nenhum produto. Clique em "+ Produto".</td></tr>}
+            {st.products.length === 0 && <tr><td colSpan={8} className="muted">Nenhum produto. Clique em "+ Produto".</td></tr>}
           </tbody>
         </table>
       </section>
@@ -221,7 +236,7 @@ export default function SaleTypeEdit() {
                 onChange={(e) => {
                   const kind = e.target.value as ProductKind
                   const needsOpts = kind === 'single' || kind === 'multi'
-                  setEditing({ ...editing, kind, options: needsOpts && editing.options.length === 0 ? [{ id: 0, name: '', prices: { ...zero }, mk_code: '', position: 0, active: true }] : editing.options })
+                  setEditing({ ...editing, kind, options: needsOpts && editing.options.length === 0 ? [newOption()] : editing.options })
                 }}
               >
                 {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -254,6 +269,8 @@ export default function SaleTypeEdit() {
             <>
               <h3>Preço {editing.kind === 'boolean' ? '' : 'por unidade'}</h3>
               <PriceGrid value={editing.prices} onChange={(prices) => setEditing({ ...editing, prices })} />
+              <h3>Custo interno {editing.kind === 'boolean' ? '' : 'por unidade'}</h3>
+              <CostGrid value={editing.costs} onChange={(costs) => setEditing({ ...editing, costs })} />
             </>
           )}
 
@@ -270,10 +287,11 @@ export default function SaleTypeEdit() {
                       <button className="btn-icon" aria-label="Remover opção" onClick={() => setEditing({ ...editing, options: editing.options.filter((_, k) => k !== i) })}>×</button>
                     </div>
                     <PriceGrid value={o.prices} onChange={(prices) => setOpt(i, { prices })} />
+                    <CostGrid value={o.costs} onChange={(costs) => setOpt(i, { costs })} />
                   </div>
                 ))}
               </div>
-              <button className="btn btn-sm" onClick={() => setEditing({ ...editing, options: [...editing.options, { id: 0, name: '', prices: { ...zero }, mk_code: '', position: 0, active: true }] })}>
+              <button className="btn btn-sm" onClick={() => setEditing({ ...editing, options: [...editing.options, newOption()] })}>
                 + Opção
               </button>
             </>

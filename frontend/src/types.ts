@@ -139,10 +139,17 @@ export interface Prices {
   pj_once: number
 }
 
+/** Custo interno por unidade, em centavos. Zerado para quem não é gerente/admin. */
+export interface Cost {
+  monthly: number
+  once: number
+}
+
 export interface ProductOption {
   id: number
   name: string
   prices: Prices
+  costs: Cost
   mk_code: string
   position: number
   active: boolean
@@ -160,6 +167,7 @@ export interface Product {
   max_qty: number
   included_qty: number
   prices: Prices
+  costs: Cost
   mk_code: string
   position: number
   active: boolean
@@ -222,6 +230,18 @@ export interface CalcItem {
   unit_once: number
   monthly: number
   once: number
+  cost_monthly?: number
+  cost_once?: number
+}
+
+/** Custo x receita; só vem para gerente e admin. */
+export interface CalcCost {
+  monthly: number
+  once: number
+  revenue_monthly: number
+  revenue_once: number
+  margin_monthly: number
+  margin_bp: number
 }
 
 export interface Calc {
@@ -239,6 +259,7 @@ export interface Calc {
   fidelity?: { months: number; penalty_cents?: number; notes?: string }
   issues: { product_id?: number; message: string }[]
   line_ids: number[]
+  cost?: CalcCost
 }
 
 export interface QuoteSummary {
