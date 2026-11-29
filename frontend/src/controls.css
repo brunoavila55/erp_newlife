@@ -1,0 +1,140 @@
+/* Controles nativos com o visual do ERP.
+ *
+ * Tudo aqui é melhoria progressiva: o navegador que não conhece um recurso
+ * ignora a regra e continua com o controle nativo, que funciona igual.
+ *   - <select> customizável (appearance: base-select): a lista aberta segue o
+ *     tema, com cantos, sombra e animação. Chrome/Edge 135+; nos outros, seta
+ *     própria e a lista do sistema com as cores do tema.
+ *   - @starting-style: animação de entrada de menus e modais sem JavaScript.
+ *   - :user-invalid: borda vermelha só depois que a pessoa mexeu no campo.
+ *   - field-sizing: content: a caixa de texto cresce conforme o texto.
+ */
+
+/* ---------- Seta e cores (todos os navegadores) ---------- */
+:root {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6b85' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  accent-color: var(--accent);
+  --ease-pop: cubic-bezier(0.22, 1, 0.36, 1);
+}
+:root[data-theme='dark'] {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2397a6bf' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+::selection { background: color-mix(in oklab, var(--accent) 28%, transparent); }
+html { scrollbar-color: color-mix(in oklab, var(--text-2) 45%, transparent) transparent; }
+
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+  padding-right: 34px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+select:disabled { cursor: not-allowed; }
+/* Fallback: a lista do sistema com as cores do tema (o escuro vinha branco). */
+option, optgroup { background-color: var(--surface); color: var(--text); }
+select:not([multiple]):not([size]).compact { padding-right: 28px; background-position: right 7px center; background-size: 14px; }
+.scope-pill select:not([multiple]):not([size]) { padding-right: 26px; background-position: right 4px center; background-size: 14px; }
+
+/* ---------- <select> customizável ---------- */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]) {
+    appearance: base-select;
+    background-image: none;
+    padding-right: 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  select:not([multiple]):not([size])::picker-icon {
+    content: '';
+    margin-left: auto;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background-color: var(--text-2);
+    mask: var(--chevron-mask) center / contain no-repeat;
+    transition: rotate 0.2s var(--ease-pop);
+  }
+  select:not([multiple]):not([size]):open::picker-icon { rotate: 180deg; }
+  select:not([multiple]):not([size]).compact, .scope-pill select:not([multiple]):not([size]) { padding-right: 8px; }
+  select.compact::picker-icon, .scope-pill select::picker-icon { width: 14px; height: 14px; }
+
+  ::picker(select) {
+    appearance: base-select;
+    margin-block: 6px;
+    padding: 6px;
+    min-width: anchor-size(width);
+    max-height: min(360px, 60vh);
+    overflow-y: auto;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 16px 40px var(--shadow);
+    scrollbar-width: thin;
+    position-try-fallbacks: flip-block;
+    /* Entrada por keyframes: roda a cada abertura e nunca deixa a lista
+       invisível (o par :popover-open + @starting-style não sobrevive ao
+       minificador hoje). */
+    animation: picker-in 0.18s var(--ease-pop);
+  }
+  @keyframes picker-in {
+    from { opacity: 0; translate: 0 -4px; }
+  }
+
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    line-height: 1.35;
+    cursor: pointer;
+    background-color: transparent;
+    outline: none;
+  }
+  select option:hover, select option:focus-visible { background-color: var(--hover-bg); }
+  select option:focus-visible { outline-offset: -2px; }
+  select option:checked { background-color: var(--info-bg); color: var(--info-text); font-weight: 600; }
+  select option:disabled { color: var(--text-2); opacity: 0.6; cursor: default; }
+  select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    content: '';
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    mask: var(--check-mask) center / contain no-repeat;
+  }
+  /* Rótulo do grupo (atributo label): título pequeno; as opções voltam ao normal. */
+  select optgroup { background: none; padding-top: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-2); }
+  select optgroup + optgroup { margin-top: 4px; border-top: 1px solid var(--border); }
+  select optgroup option { font-size: 13.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text); }
+  select optgroup option:checked { color: var(--info-text); font-weight: 600; }
+}
+
+/* ---------- Campos ---------- */
+input:user-invalid, select:user-invalid, textarea:user-invalid { border-color: var(--danger); }
+input:user-invalid:focus, textarea:user-invalid:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 25%, transparent); }
+@supports (field-sizing: content) {
+  textarea:not([rows]) { field-sizing: content; min-height: calc(3lh + 18px); max-height: 60vh; }
+}
+input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
+
+/* ---------- Entrada de menus e modais ---------- */
+.dropdown, .modal, .modal-backdrop {
+  transition: opacity 0.16s ease, translate 0.2s var(--ease-pop), scale 0.2s var(--ease-pop);
+}
+@starting-style {
+  .dropdown { opacity: 0; translate: 0 -6px; }
+  .modal-backdrop { opacity: 0; }
+  .modal { opacity: 0; translate: 0 10px; scale: 0.98; }
+}
+.dropdown { transform-origin: top right; }

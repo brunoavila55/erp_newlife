@@ -1,0 +1,70 @@
+/* Entrada de estilos do ERP.
+ *
+ * Camadas, da mais fraca para a mais forte:
+ *   theme       variáveis do Tailwind
+ *   components  o CSS do ERP (styles.css) e os controles nativos (controls.css)
+ *   utilities   classes do Tailwind: sempre ganham do CSS do ERP, sem !important
+ *
+ * As classes do Tailwind levam o prefixo tw: (tw:flex, tw:bg-surface,
+ * tw:hover:bg-hover). Sem ele, nomes como .table, .inline, .block e .sticky,
+ * que já são classes do ERP, virariam utilitários e quebrariam telas antigas.
+ *
+ * O preflight (reset) do Tailwind fica de fora de propósito: o styles.css já
+ * define a base, e o reset mudaria botões, títulos e listas das telas antigas.
+ * CSS de biblioteca (ex.: maplibre-gl.css) fica fora de camada e ganha de tudo.
+ */
+@layer theme, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './styles.css' layer(components);
+@import './controls.css' layer(components);
+
+/* Tema escuro do ERP: <html data-theme="dark"> (veja theme.ts). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* As cores do Tailwind são as variáveis do tema: bg-surface, text-fg-2,
+ * border-line… trocam sozinhas no tema escuro. A paleta padrão (red-500,
+ * slate-200…) é desligada para ninguém usar cor fixa por engano. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #fff;
+  --color-black: #000;
+
+  --color-navy: var(--navy);
+  --color-sky: var(--sky);
+  --color-cyan: var(--cyan);
+  --color-brand: var(--brand-text);
+  --color-accent: var(--accent);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-soft: var(--soft);
+  --color-hover: var(--hover-bg);
+  --color-line: var(--border);
+  --color-line-input: var(--input-border);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+
+  --color-info: var(--info-bg);
+  --color-info-line: var(--info-border);
+  --color-info-fg: var(--info-text);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: Sora, Inter, system-ui, sans-serif;
+
+  --radius-card: var(--radius);
+  --shadow-card: var(--card-shadow);
+  --shadow-pop: 0 16px 40px var(--shadow);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -63,7 +63,7 @@ var Categorias = []Categoria{
 	{"ftth", "FTTH", "network"},
 	{"workspace", "Equipe", "users"},
 	{"wiki", "Conhecimento", "book-open"},
-	{"configuracoes", "Configurações", "settings"},
+	{"configuracoes", "Sistema", "settings"},
 }
 
 // Item é uma entrada do menu dentro de um módulo.
@@ -73,9 +73,15 @@ type Item struct {
 	Icone   string   `json:"icone"`
 	Papel   string   `json:"papel"`
 	Funcoes []string `json:"funcoes,omitempty"`
-	// Grupo junta itens do mesmo módulo num submenu dentro da categoria
-	// (ex.: "Cadastros"). Vazio: o item fica direto na categoria.
+	// Grupo junta itens do mesmo módulo num submenu dentro da categoria.
+	// Vazio: o item fica direto na categoria.
 	Grupo string `json:"grupo,omitempty"`
+	// Config marca uma tela de cadastro ou ajuste, que se mexe pouco. Ela sai
+	// do menu lateral (que fica só com o uso do dia a dia) e aparece na tela
+	// de Configurações, agrupada pela categoria.
+	Config bool `json:"config,omitempty"`
+	// Ajuda é a frase curta que o cartão da tela de Configurações mostra.
+	Ajuda string `json:"ajuda,omitempty"`
 }
 
 type Definicao struct {
@@ -132,12 +138,12 @@ var Definicoes = []Definicao{
 		Itens: []Item{
 			{Rota: "/comercial/orcamentos", Nome: "Orçamentos", Icone: "file-text", Papel: PapelUsuario, Funcoes: []string{FuncVendedor, FuncGerenteCom}},
 			{Rota: "/comercial/dashboard", Nome: "Dashboard comercial", Icone: "bar-chart", Papel: PapelUsuario, Funcoes: []string{FuncVendedor, FuncGerenteCom}},
-			{Rota: "/comercial/vendedores", Nome: "Vendedores e descontos", Icone: "users", Papel: PapelUsuario, Funcoes: []string{FuncGerenteCom}},
-			{Rota: "/comercial/catalogo", Nome: "Tipos de venda e produtos", Icone: "boxes", Papel: PapelAdmin, Grupo: "Cadastros"},
-			{Rota: "/comercial/linhas", Nome: "Linhas telefônicas", Icone: "phone", Papel: PapelAdmin, Grupo: "Cadastros"},
-			{Rota: "/comercial/encargos", Nome: "Impostos e encargos", Icone: "percent", Papel: PapelAdmin, Grupo: "Cadastros"},
-			{Rota: "/comercial/campos", Nome: "Campos do cliente", Icone: "list", Papel: PapelAdmin, Grupo: "Cadastros"},
-			{Rota: "/comercial/configuracoes", Nome: "Configurações comerciais", Icone: "sliders", Papel: PapelAdmin, Grupo: "Cadastros"},
+			{Rota: "/comercial/vendedores", Nome: "Vendedores e descontos", Icone: "users", Papel: PapelUsuario, Funcoes: []string{FuncGerenteCom}, Config: true, Ajuda: "Quem pode dar desconto e o limite de cada vendedor."},
+			{Rota: "/comercial/catalogo", Nome: "Tipos de venda e produtos", Icone: "boxes", Papel: PapelAdmin, Config: true, Ajuda: "Formulários de venda, produtos, preços PF/PJ e regras."},
+			{Rota: "/comercial/linhas", Nome: "Linhas telefônicas", Icone: "phone", Papel: PapelAdmin, Config: true, Ajuda: "Estoque de números para a telefonia fixa."},
+			{Rota: "/comercial/encargos", Nome: "Impostos e encargos", Icone: "percent", Papel: PapelAdmin, Config: true, Ajuda: "Itens que entram no cálculo do orçamento."},
+			{Rota: "/comercial/campos", Nome: "Campos do cliente", Icone: "list", Papel: PapelAdmin, Config: true, Ajuda: "Dados que o vendedor preenche para PF e PJ."},
+			{Rota: "/comercial/configuracoes", Nome: "Configurações comerciais", Icone: "sliders", Papel: PapelAdmin, Config: true, Ajuda: "Empresa no PDF, endereços por cidade, validade e reservas."},
 		}},
 
 	{Key: Estoque, Nome: "Estoque", Descricao: "Roteadores recolhidos, chips MVNO, remessas entre cidades e materiais.", Categoria: "estoque", Papel: PapelUsuario,
@@ -147,12 +153,12 @@ var Definicoes = []Definicao{
 			{Rota: "/estoque/comigo", Nome: "Comigo", Icone: "backpack", Papel: PapelUsuario, Funcoes: []string{FuncTecnico}},
 			{Rota: "/estoque", Nome: "Visão geral", Icone: "warehouse", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
 			{Rota: "/estoque/lotes", Nome: "Lotes para conferir", Icone: "inbox", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
-			{Rota: "/estoque/tecnicos", Nome: "Estoque por técnico", Icone: "users", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Técnicos"},
-			{Rota: "/estoque/equipe", Nome: "Técnicos da cidade", Icone: "hard-hat", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Técnicos"},
-			{Rota: "/estoque/chips", Nome: "Chips MVNO", Icone: "sim", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Itens e remessas"},
-			{Rota: "/estoque/remessas", Nome: "Remessas entre cidades", Icone: "truck", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Itens e remessas"},
-			{Rota: "/estoque/materiais", Nome: "Materiais", Icone: "package", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Grupo: "Itens e remessas"},
-			{Rota: "/estoque/revisao", Nome: "Revisão de etiquetas", Icone: "scan", Papel: PapelAdmin, Grupo: "Itens e remessas"},
+			{Rota: "/estoque/tecnicos", Nome: "Estoque por técnico", Icone: "users", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
+			{Rota: "/estoque/equipe", Nome: "Técnicos da cidade", Icone: "hard-hat", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}, Config: true, Ajuda: "Contas dos técnicos de campo da sua cidade."},
+			{Rota: "/estoque/chips", Nome: "Chips MVNO", Icone: "sim", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
+			{Rota: "/estoque/remessas", Nome: "Remessas entre cidades", Icone: "truck", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
+			{Rota: "/estoque/materiais", Nome: "Materiais", Icone: "package", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
+			{Rota: "/estoque/revisao", Nome: "Revisão de etiquetas", Icone: "scan", Papel: PapelAdmin},
 			{Rota: "/estoque/rastrear", Nome: "Rastrear item", Icone: "search", Papel: PapelUsuario, Funcoes: []string{FuncEstoquista}},
 		}},
 
@@ -186,16 +192,16 @@ var Definicoes = []Definicao{
 	{Key: Notificacoes, Nome: "Notificações", Descricao: "Chegadas e saídas da frota nos POPs (só admin).", Categoria: "tecnico", Papel: PapelAdmin, Escopos: compartilhado, Pronto: true},
 
 	{Key: TiraDuvidas, Nome: "Tira-dúvidas", Descricao: "Procedimentos que o tira-dúvidas da tela de acesso usa para responder (IA).", Categoria: "configuracoes", Papel: PapelAdmin, Escopos: setor, Pronto: true,
-		Itens: []Item{{Rota: "/procedimentos", Nome: "Tira-dúvidas", Icone: "book-open", Papel: PapelAdmin}}},
+		Itens: []Item{{Rota: "/procedimentos", Nome: "Tira-dúvidas", Icone: "book-open", Papel: PapelAdmin, Config: true, Ajuda: "Procedimentos que a IA da tela de acesso usa para responder."}}},
 	{Key: Pessoas, Nome: "Pessoas", Descricao: "Contas de acesso, setor, cidade e funções.", Categoria: "configuracoes", Papel: PapelAdmin, Escopos: setor, Pronto: true, Fixo: true,
-		Itens: []Item{{Rota: "/config/pessoas", Nome: "Pessoas", Icone: "users", Papel: PapelAdmin}}},
+		Itens: []Item{{Rota: "/config/pessoas", Nome: "Pessoas", Icone: "users", Papel: PapelAdmin, Config: true, Ajuda: "Contas de acesso, setor, cidade e funções."}}},
 	{Key: Setores, Nome: "Setores e cidades", Descricao: "Setores, módulos por setor e cidades.", Categoria: "configuracoes", Papel: PapelSuperadmin, Escopos: compartilhado, Pronto: true, Fixo: true,
 		Itens: []Item{
-			{Rota: "/config/setores", Nome: "Setores e módulos", Icone: "building", Papel: PapelSuperadmin},
-			{Rota: "/config/cidades", Nome: "Cidades", Icone: "map-pin", Papel: PapelSuperadmin},
+			{Rota: "/config/setores", Nome: "Setores e módulos", Icone: "building", Papel: PapelSuperadmin, Config: true, Ajuda: "Quais módulos cada setor enxerga."},
+			{Rota: "/config/cidades", Nome: "Cidades", Icone: "map-pin", Papel: PapelSuperadmin, Config: true, Ajuda: "Cidades atendidas; o estoque é separado por cidade."},
 		}},
 	{Key: Integracoes, Nome: "Integração MK", Descricao: "Conexão com o MK Solutions e fila de envio.", Categoria: "configuracoes", Papel: PapelAdmin, Escopos: compartilhado, Pronto: true,
-		Itens: []Item{{Rota: "/config/integracao", Nome: "Integração MK", Icone: "plug", Papel: PapelAdmin}}},
+		Itens: []Item{{Rota: "/config/integracao", Nome: "Integração MK", Icone: "plug", Papel: PapelAdmin, Config: true, Ajuda: "Conexão com o MK Solutions e fila de envio."}}},
 }
 
 func Buscar(key string) (Definicao, bool) {

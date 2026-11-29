@@ -7,10 +7,11 @@ import Layout from './shell/Layout'
 import Login from './shell/Login'
 import { ForcedPassword } from './shell/Profile'
 import Home from './shell/Home'
-import './styles.css'
+import './index.css'
 import './theme'
 
 const Profile = lazy(() => import('./shell/Profile'))
+const Configuracoes = lazy(() => import('./shell/Configuracoes'))
 const Pessoas = lazy(() => import('./modules/config/Pessoas'))
 const Setores = lazy(() => import('./modules/config/Setores'))
 const Cidades = lazy(() => import('./modules/config/Cidades'))
@@ -63,6 +64,7 @@ function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="perfil" element={<Suspense fallback={<Loading />}><Profile /></Suspense>} />
+        <Route path="configuracoes" element={<Suspense fallback={<Loading />}><Configuracoes /></Suspense>} />
         <Route path="comercial/*" element={<Mod m="comercial"><ComercialRoutes /></Mod>} />
         <Route path="estoque/*" element={<Mod m="estoque"><EstoqueRoutes /></Mod>} />
         <Route path="tarefas" element={<Mod m="tarefas"><Tarefas /></Mod>} />

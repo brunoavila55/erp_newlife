@@ -42,8 +42,9 @@ export default function Layout() {
 
   if (!ctx || !user) return null
   const isAdmin = user.role === 'admin' || user.role === 'superadmin'
-  const here = currentItem(allItems, loc.pathname)
-  const crumbs = breadcrumb(ctx.navegacao, loc.pathname)
+  const config = ctx.configuracoes ?? []
+  const here = currentItem(allItems, loc.pathname) ?? currentItem(config.flatMap((g) => g.itens), loc.pathname)
+  const crumbs = breadcrumb(ctx.navegacao, config, loc.pathname)
   const usesCity = allItems.some((it) => it.modulo === 'estoque')
   const cityName = ctx.cidades.find((c) => c.id === cidade)?.name ?? user.city_name
   const toggleCollapse = () => {
@@ -53,7 +54,7 @@ export default function Layout() {
 
   return (
     <div className={'shell' + (collapsed ? ' collapsed' : '') + (mobileOpen ? ' mobile-open' : '')}>
-      <Sidebar groups={ctx.navegacao} collapsed={collapsed} onToggleCollapse={toggleCollapse} onCloseMobile={() => setMobileOpen(false)} />
+      <Sidebar groups={ctx.navegacao} config={config} collapsed={collapsed} onToggleCollapse={toggleCollapse} onCloseMobile={() => setMobileOpen(false)} />
       <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} />
 
       <div className="main">

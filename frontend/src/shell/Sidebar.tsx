@@ -7,6 +7,9 @@ import logo from '../assets/brand/logo-branca.png'
 import marca from '../assets/brand/marca-branca.png'
 
 const OPEN_KEY = 'erp_menu_aberto'
+const CONFIG_BUSCA = 'configuracoes-busca'
+/** Tela que reúne os cadastros e ajustes, fora do menu do dia a dia. */
+export const CONFIG_ROTA = '/configuracoes'
 
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
@@ -55,8 +58,10 @@ function readOpen(): Set<string> {
   }
 }
 
-export default function Sidebar({ groups, collapsed, onToggleCollapse, onCloseMobile }: {
+export default function Sidebar({ groups, config, collapsed, onToggleCollapse, onCloseMobile }: {
   groups: NavGroup[]
+  /** Telas de configuração: ficam atrás do link Configurações, no pé do menu. */
+  config: NavGroup[]
   collapsed: boolean
   onToggleCollapse: () => void
   onCloseMobile: () => void
@@ -66,6 +71,8 @@ export default function Sidebar({ groups, collapsed, onToggleCollapse, onCloseMo
   const [open, setOpen] = useState<Set<string>>(readOpen)
   const all = useMemo(() => groups.flatMap((g) => g.itens), [groups])
   const here = currentItem(all, loc.pathname)
+  const cfgItems = useMemo(() => config.flatMap((g) => g.itens), [config])
+  const inConfig = loc.pathname === CONFIG_ROTA || (!here && !!currentItem(cfgItems, loc.pathname))
 
   // Abre a categoria (e o submenu) da tela atual, sem fechar as outras.
   useEffect(() => {
@@ -97,10 +104,12 @@ export default function Sidebar({ groups, collapsed, onToggleCollapse, onCloseMo
   const q = norm(query.trim())
   const shown = useMemo(() => {
     if (!q) return groups
-    return groups
+    // A busca também acha as telas de configuração, que não ficam no menu.
+    const cfg: NavGroup = { key: CONFIG_BUSCA, nome: 'Configurações', icone: 'settings', itens: cfgItems }
+    return [...groups, cfg]
       .map((g) => ({ ...g, itens: norm(g.nome).includes(q) ? g.itens : g.itens.filter((it) => norm(it.nome).includes(q) || norm(it.grupo ?? '').includes(q)) }))
       .filter((g) => g.itens.length > 0)
-  }, [groups, q])
+  }, [groups, cfgItems, q])
   const isOpen = (key: string) => !!q || open.has(key)
 
   const link = (it: NavItem, depth = 0) => (
@@ -185,6 +194,12 @@ export default function Sidebar({ groups, collapsed, onToggleCollapse, onCloseMo
         })}
         {shown.length === 0 && <p className="nav-empty">Nada encontrado com “{query}”.</p>}
       </nav>
+      {cfgItems.length > 0 && (
+        <NavLink to={CONFIG_ROTA} className={'nav-link nav-config' + (inConfig ? ' active' : '')} title="Configurações">
+          <Icon name="settings" size={17} />
+          <span className="nav-label">Configurações</span>
+        </NavLink>
+      )}
       <button className="collapse-btn" onClick={onToggleCollapse} aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}>
         {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
         <span className="nav-label">Recolher menu</span>
@@ -194,9 +209,15 @@ export default function Sidebar({ groups, collapsed, onToggleCollapse, onCloseMo
 }
 
 /** Caminho da tela atual para o topo: categoria › submenu › tela. */
-export function breadcrumb(groups: NavGroup[], path: string): string[] {
+export function breadcrumb(groups: NavGroup[], config: NavGroup[], path: string): string[] {
+  if (path === CONFIG_ROTA) return ['Configurações']
   const all = groups.flatMap((g) => g.itens)
   const here = currentItem(all, path)
+  const cfg = here ? undefined : currentItem(config.flatMap((g) => g.itens), path)
+  if (cfg) {
+    const g = config.find((x) => x.itens.includes(cfg))
+    return ['Configurações', ...(g ? [g.nome] : []), cfg.nome]
+  }
   if (!here) {
     const g = groups.find((x) => x.itens.some((i) => i.rota !== '/' && path.startsWith(i.rota)))
     return g ? [g.nome] : []

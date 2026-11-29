@@ -257,10 +257,13 @@ type navGroup struct {
 // para o superadmin, os setores que ele pode visualizar.
 func (s *Server) contexto(w http.ResponseWriter, r *http.Request) {
 	u := Usuario(r)
+	// groups é o menu lateral (uso diário); config, a tela de Configurações.
 	groups := []navGroup{}
+	config := []navGroup{}
 	enabled := map[string]ModuleConfig{}
 	for _, cat := range modulos.Categorias {
 		g := navGroup{Key: cat.Key, Nome: cat.Nome, Icone: cat.Icone, Itens: []navItem{}}
+		c := navGroup{Key: cat.Key, Nome: cat.Nome, Icone: cat.Icone, Itens: []navItem{}}
 		for _, d := range modulos.Definicoes {
 			if d.Categoria != cat.Key {
 				continue
@@ -275,13 +278,22 @@ func (s *Server) contexto(w http.ResponseWriter, r *http.Request) {
 			}
 			enabled[d.Key] = cfg
 			for _, it := range d.Itens {
-				if modulos.AlcancaPapel(u.Role, it.Papel) && modulos.AtendeFuncoes(u.Role, u.Functions, it.Funcoes) {
-					g.Itens = append(g.Itens, navItem{Item: it, Modulo: d.Key, ReadOnly: cfg.ReadOnly && !u.IsAdmin()})
+				if !modulos.AlcancaPapel(u.Role, it.Papel) || !modulos.AtendeFuncoes(u.Role, u.Functions, it.Funcoes) {
+					continue
+				}
+				ni := navItem{Item: it, Modulo: d.Key, ReadOnly: cfg.ReadOnly && !u.IsAdmin()}
+				if it.Config {
+					c.Itens = append(c.Itens, ni)
+				} else {
+					g.Itens = append(g.Itens, ni)
 				}
 			}
 		}
 		if len(g.Itens) > 0 {
 			groups = append(groups, g)
+		}
+		if len(c.Itens) > 0 {
+			config = append(config, c)
 		}
 	}
 	cities := []City{}
@@ -313,12 +325,13 @@ func (s *Server) contexto(w http.ResponseWriter, r *http.Request) {
 	}
 	web.JSON(w, http.StatusOK, map[string]any{
 		"user":        u,
-		"navegacao":   groups,
-		"modulos":     enabled,
-		"cidades":     cities,
-		"setores":     sectors,
-		"funcoes":     modulos.Funcoes,
-		"servidor_em": time.Now(),
+		"navegacao":     groups,
+		"configuracoes": config,
+		"modulos":       enabled,
+		"cidades":       cities,
+		"setores":       sectors,
+		"funcoes":       modulos.Funcoes,
+		"servidor_em":   time.Now(),
 	})
 }
 

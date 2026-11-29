@@ -131,6 +131,9 @@ code { background: var(--subtle); padding: 1px 5px; border-radius: 4px; font-siz
 .nav-flyout { display: none; }
 .collapse-btn { display: flex; align-items: center; gap: 10px; margin: 6px 12px 14px; padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: var(--side-muted); font: inherit; cursor: pointer; }
 .collapse-btn:hover { background: var(--side-hover); color: #fff; }
+/* Configurações: no pé do menu, separadas do uso diário. */
+.nav-config { margin: 0 12px; padding: 9px 10px; gap: 11px; font-weight: 600; font-size: 13.5px; border-top: 1px solid var(--side-line); border-radius: 0 0 9px 9px; padding-top: 12px; }
+.nav-config.active { border-radius: 9px; }
 
 /* Menu recolhido: só ícones; as telas da categoria abrem num painel ao lado. */
 .shell.collapsed .sidebar { width: 68px; }
@@ -140,7 +143,7 @@ code { background: var(--subtle); padding: 1px 5px; border-radius: 4px; font-siz
 .shell.collapsed .chev, .shell.collapsed .nav-cat-items { display: none; }
 .shell.collapsed .brand-mark { display: block; }
 .shell.collapsed .sidebar nav { overflow: visible; padding: 4px 10px; }
-.shell.collapsed .nav-cat-head, .shell.collapsed .nav-cat.single .nav-link, .shell.collapsed .collapse-btn { justify-content: center; padding: 11px 0; }
+.shell.collapsed .nav-cat-head, .shell.collapsed .nav-cat.single .nav-link, .shell.collapsed .collapse-btn, .shell.collapsed .nav-config { justify-content: center; padding: 11px 0; }
 .shell.collapsed .nav-cat.has-active > .nav-cat-head { background: var(--side-active); box-shadow: inset 3px 0 0 var(--cyan); }
 .shell.collapsed .nav-cat:hover > .nav-flyout, .shell.collapsed .nav-cat:focus-within > .nav-flyout {
   display: flex; flex-direction: column; gap: 1px; position: absolute; left: 100%; top: -6px; margin-left: 6px; min-width: 240px; padding: 8px;

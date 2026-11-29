@@ -1,10 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   plugins: [
     react(),
+    // Tailwind v4: só tema e utilitários; o CSS do ERP entra em src/index.css.
+    tailwindcss(),
     // PWA: o técnico instala no celular e abre a coleta mesmo sem internet.
     // Só os arquivos do aplicativo ficam em cache; a API nunca.
     VitePWA({

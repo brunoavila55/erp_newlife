@@ -41,7 +41,7 @@ const ICONS: Record<string, LucideIcon> = {
   settings: Settings,
 }
 
-export function Icon({ name, size = 17 }: { name: string; size?: number }) {
+export function Icon({ name, size = 17, className }: { name: string; size?: number; className?: string }) {
   const C = ICONS[name] ?? Circle
-  return <C size={size} aria-hidden strokeWidth={1.9} />
+  return <C size={size} aria-hidden strokeWidth={1.9} className={className} />
 }
